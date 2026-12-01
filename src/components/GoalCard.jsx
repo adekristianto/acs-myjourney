@@ -16,9 +16,14 @@ export default function GoalCard({ dimension, currentUser, lang = 'id' }) {
   const [edit, setEdit] = useState(false)
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
+
   useEffect(() => {
     if (!currentUser?.id) return
-    getGoalsLatest(currentUser.id).then(({ data }) => { const g = data?.[dimension]; setGoal(g || null); if (!g) setEdit(true) })
+    getGoalsLatest(currentUser.id).then(({ data }) => { 
+      const g = data?.[dimension]; 
+      setGoal(g || null); 
+      if (!g) setEdit(true) 
+    })
   }, [currentUser?.id, dimension])
 
   async function save() {
@@ -37,9 +42,9 @@ export default function GoalCard({ dimension, currentUser, lang = 'id' }) {
     <div className="mb-6 rounded-2xl bg-white dark:bg-[#1C1C1E] p-4" data-testid="goal-card">
       <div className="flex items-center justify-between">
         <p className="text-[13px] uppercase tracking-wide font-semibold text-[#FF8A00]">{lang === 'id' ? 'Goal-ku' : 'My goal'}</p>
-        {goal && !edit && <button onClick={() => { setText(goal.goal_text); setEdit(true) }} className="text-[14px] text-[#FF8A00] font-medium">{lang === 'id' ? 'Ubah' : 'Edit'}</button>}
+        {goal && !edit && <button onClick={() => { setText(goal.target); setEdit(true) }} className="text-[14px] text-[#FF8A00] font-medium">{lang === 'id' ? 'Ubah' : 'Edit'}</button>}
       </div>
-      {!edit && goal && <p className="mt-1 text-[17px] font-medium">{goal.goal_text}</p>}
+      {!edit && goal && <p className="mt-1 text-[17px] font-medium">{goal.target}</p>}
       {edit && (
         <>
           <p className="mt-1 text-[14px] text-gray-500 dark:text-gray-400">{lang === 'id' ? 'Kamu yang memilih targetmu. Bukan disuruh, dipilih.' : 'You choose your own target.'}</p>
