@@ -5,19 +5,22 @@ import { supabase } from '../supabaseClient'
 // HELPER: TANGGAL WIB
 // ============================================
 
-// Fungsi helper untuk mendapatkan tanggal hari ini dalam WIB
 export function getTodayWIB() {
   return new Date().toLocaleDateString('en-CA', { 
     timeZone: 'Asia/Jakarta' 
-  }) // Format: YYYY-MM-DD
+  })
 }
 
-// Fungsi helper untuk mendapatkan tanggal kemarin dalam WIB
+export function addDaysYmd(ymd, n) { 
+  const d = new Date(ymd + 'T12:00:00Z'); 
+  d.setUTCDate(d.getUTCDate() + n); 
+  return d.toISOString().slice(0, 10) 
+}
 
-// Tanggal YYYY-MM-DD ± n hari (aman zona waktu) dan hari-dalam-minggu (0 = Minggu)
-export function addDaysYmd(ymd, n) { const d = new Date(ymd + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10) }
-export function dowYmd(ymd) { return new Date(ymd + 'T12:00:00Z').getUTCDay() }
-// Streak "masih jalan" kalau terakhir diisi hari ini/kemarin — hari Minggu tidak memutus streak
+export function dowYmd(ymd) { 
+  return new Date(ymd + 'T12:00:00Z').getUTCDay() 
+}
+
 function streakMasihJalan(last, today) {
   if (!last) return false
   const y = addDaysYmd(today, -1)
@@ -39,7 +42,6 @@ function getYesterdayWIB() {
 // JEMAAT
 // ============================================
 
-// Ambil semua jemaat (HANYA id & nama — untuk keamanan)
 export async function getJemaat() {
   const { data, error } = await supabase
     .from('jemaat')
@@ -354,16 +356,17 @@ export function needsPasswordChange(user) {
 }
 
 // ============================================
-// GOALS
+// GOALS (SUDAH DIPERBAIKI)
 // ============================================
 
-export async function saveGoal({ jemaatId, dimension, goalText }) {
+export async function saveGoal({ jemaatId, dimension, goalText, deadline }) {
   const { data, error } = await supabase
     .from('goals')
     .insert([{
       jemaat_id: jemaatId,
-      dimension: dimension,
-      goal_text: goalText
+      dimension_type: dimension, // ✅ Diperbaiki
+      target: goalText,          // ✅ Diperbaiki
+      deadline: deadline || null // ✅ Tambahan
     }])
     .select()
   return { data, error }
