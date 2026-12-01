@@ -7,6 +7,11 @@ import DailyCard from '../components/DailyCard'
 import LinksCard from '../components/LinksCard'
 import CelebrationPopup from '../components/CelebrationPopup'
 import TodayCelebrationsCard from '../components/TodayCelebrationsCard'
+import PointsCard from '../components/PointsCard'
+import ShareCard from '../components/ShareCard'
+import Celebrate4 from '../components/Celebrate4'
+import { LaporSakitButton, SakitListCard } from '../components/SakitCards'
+import { dowYmd, getTodayWIB } from '../services/database'
 import { DimIcon, IconChevron, IconCheck, IconMoon, IconSun, IconLogout, IconBook } from '../ui/icons'
 
 const L = {
@@ -40,7 +45,7 @@ function Ring({ value, total = 4 }) {
   )
 }
 
-export default function HomeScreen({ currentUser, darkMode, toggleDarkMode, dimensions, streaks, onDimensionClick, onHistoryClick, onFamilyClick, onLogout, roles = [], onPelayananClick }) {
+export default function HomeScreen({ currentUser, darkMode, toggleDarkMode, dimensions, streaks, onDimensionClick, onHistoryClick, onFamilyClick, onLogout, roles = [], onPelayananClick, points, onPointsClick, onPointsRefresh }) {
   const { locale, toggleLocale } = useTranslation()
   const lang = locale === 'id' ? 'id' : 'en'
   const tx = L[lang]
@@ -92,9 +97,14 @@ export default function HomeScreen({ currentUser, darkMode, toggleDarkMode, dime
         {/* Kartu harian: Morning Devotion / baca Alkitab */}
         <DailyCard lang={lang} spiritualDone={!!dimensions.find(d => d.id === 'spiritual')?.completed}
           onOpenSpiritual={() => onDimensionClick('spiritual')} />
+        <PointsCard data={points} onOpen={onPointsClick} />
+        <ShareCard minggu={dowYmd(getTodayWIB()) === 0} sudah={!!points?.share_hari_ini} onShared={onPointsRefresh}
+          stats={{ streak: streaks?.full_day || 0, ibadah: points?.ibadah_tahun || 0, hari: points?.hari_jurnal_tahun || 0 }} />
+        {roles.some(r => ['super_admin', 'admin', 'gembala', 'ketua_komsel', 'pembantu_komsel'].includes(r.role)) && <SakitListCard currentUser={currentUser} />}
         <LinksCard lang={lang} />
         {roles.some(r => ['super_admin', 'admin', 'gembala'].includes(r.role)) && <TodayCelebrationsCard />}
         <CelebrationPopup currentUser={currentUser} />
+        <Celebrate4 dimensions={dimensions} streak={streaks?.full_day || 0} />
 
         {/* Dimensions */}
         <h2 className="mt-7 mb-2 px-4 text-[13px] uppercase tracking-wide text-gray-500 dark:text-gray-400">{tx.verse}</h2>
@@ -139,6 +149,7 @@ export default function HomeScreen({ currentUser, darkMode, toggleDarkMode, dime
             <span className="text-gray-300 dark:text-gray-600"><IconChevron /></span>
           </button>
         </section>
+        <LaporSakitButton currentUser={currentUser} />
 
         {/* Pelayanan — hanya untuk yang punya peran */}
         {roles.some(r => r.role !== 'pekerja') && (<>

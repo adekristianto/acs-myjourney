@@ -28,6 +28,8 @@ import JournalHistoryScreen from './screens/JournalHistoryScreen'
 import PelayananScreen from './pelayanan/PelayananScreen'
 import CheckinScreen from './screens/CheckinScreen'
 import ProfilKeluargaScreen from './screens/ProfilKeluargaScreen'
+import PoinScreen from './screens/PoinScreen'
+import { getMyPoints } from './services/engagement'
 import { checkin } from './services/absensi'
 
 // Scan QR / tap NFC: link .../?hadir=minggu → simpan dulu, diproses setelah login
@@ -70,6 +72,8 @@ function App() {
   const [isRecovery, setIsRecovery] = useState(false)
   const [roles, setRoles] = useState([])
   const [checkinResult, setCheckinResult] = useState(null)
+  const [points, setPoints] = useState(null)
+  const refreshPoints = () => getMyPoints().then(({ data }) => { if (data) setPoints(data) })
 
   // Peran pelayanan (super admin, admin, ketua team, ketua/pembantu komsel)
   useEffect(() => {
@@ -92,6 +96,12 @@ function App() {
       setCurrentScreen('checkin')
     })
   }, [currentUser?.id, authStep])
+
+  // Poin: muat ulang setiap kembali ke Beranda (setelah isi jurnal, absen, berbagi)
+  useEffect(() => {
+    if (currentScreen === 'home' && currentUser?.id && authStep === 'ready') refreshPoints()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentScreen, currentUser?.id, authStep])
 
   // LOAD STATUS HARI INI (dari journal, BUKAN streak)
   const loadTodayStatus = async (jemaatId) => {
@@ -292,6 +302,9 @@ function App() {
   if (currentScreen === 'pelayanan' && roles.some(r => r.role !== 'pekerja')) {
     return renderWithContainer(PelayananScreen, { onBack: () => setCurrentScreen('home'), currentUser, roles })
   }
+  if (currentScreen === 'poin') {
+    return renderWithContainer(PoinScreen, { onBack: () => setCurrentScreen('home'), data: points })
+  }
   if (currentScreen === 'keluarga') {
     return renderWithContainer(ProfilKeluargaScreen, { onBack: () => setCurrentScreen('home'), currentUser })
   }
@@ -349,6 +362,9 @@ function App() {
         }}
         onHistoryClick={() => setCurrentScreen('history')}
         onFamilyClick={() => setCurrentScreen('keluarga')}
+        points={points}
+        onPointsClick={() => { refreshPoints(); setCurrentScreen('poin') }}
+        onPointsRefresh={refreshPoints}
         roles={roles}
         onPelayananClick={() => setCurrentScreen('pelayanan')}
         onLogout={handleLogout}

@@ -107,6 +107,16 @@ function Session({ acara: initial, currentUser, onBack }) {
         </Section>
       )}
 
+      {j.scan && !a.disetujui && (
+        <Section title="Call time pekerja" footer="Pekerja yang scan sebelum atau tepat jam ini mendapat +15 poin bonus tepat waktu.">
+          <div className="p-4 flex gap-2 items-center">
+            <input type="time" className={inputBase + ' flex-1'} defaultValue={a.call_time ? a.call_time.slice(0, 5) : ''} id="calltime" />
+            <button onClick={() => { const v = document.getElementById('calltime').value; patch({ call_time: v || null }, v ? `Call time ${v} tersimpan.` : 'Call time dihapus.') }}
+              className="px-4 h-11 rounded-xl bg-[#FF8A00] text-white font-semibold">Simpan</button>
+          </div>
+        </Section>
+      )}
+
       {a.jenis === 'minggu' && (
         <Section title="Hitungan usher" footer="Tamu = dewasa − jemaat terdaftar yang hadir.">
           <div className="p-4 grid grid-cols-2 gap-3">

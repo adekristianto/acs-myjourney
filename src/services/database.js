@@ -13,6 +13,20 @@ export function getTodayWIB() {
 }
 
 // Fungsi helper untuk mendapatkan tanggal kemarin dalam WIB
+
+// Tanggal YYYY-MM-DD ± n hari (aman zona waktu) dan hari-dalam-minggu (0 = Minggu)
+export function addDaysYmd(ymd, n) { const d = new Date(ymd + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10) }
+export function dowYmd(ymd) { return new Date(ymd + 'T12:00:00Z').getUTCDay() }
+// Streak "masih jalan" kalau terakhir diisi hari ini/kemarin — hari Minggu tidak memutus streak
+function streakMasihJalan(last, today) {
+  if (!last) return false
+  const y = addDaysYmd(today, -1)
+  if (last === today || last === y) return true
+  if (dowYmd(y) === 0 && last === addDaysYmd(today, -2)) return true
+  if (dowYmd(today) === 0 && last === addDaysYmd(today, -1)) return true
+  return false
+}
+
 function getYesterdayWIB() {
   const yesterday = new Date()
   yesterday.setDate(yesterday.getDate() - 1)
@@ -130,7 +144,7 @@ export async function getStreaks(jemaatId) {
   const yesterday = getYesterdayWIB()
   data?.forEach(s => {
     const dim = s.dimension_type
-    const masihJalan = s.last_update === today || s.last_update === yesterday
+    const masihJalan = streakMasihJalan(s.last_update, today) || s.last_update === yesterday
     const val = masihJalan ? (s.current_streak || 0) : 0
     if (dim === 'full_day') {
       streaks.full_day = val
@@ -168,7 +182,7 @@ export async function updateStreak(jemaatId, dimensionType) {
   let longestStreak = existing?.longest_streak || 0
   
   if (existing) {
-    if (existing.last_update === yesterday) {
+    if (existing.last_update === yesterday || streakMasihJalan(existing.last_update, today)) {
       newStreak = (existing.current_streak || 0) + 1
     } else {
       newStreak = 1

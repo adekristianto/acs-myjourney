@@ -4,6 +4,7 @@ import { useTranslation } from '../hooks/useTranslation'
 import { saveJournal, getTodayWIB } from '../services/database'
 import { useToast } from '../ui/Toast'
 import { DimIcon, IconBack } from '../ui/icons'
+import GoalCard from './GoalCard'
 
 const T = {
   id: { back: 'Beranda', save: 'Simpan', saving: 'Menyimpan…', saved: (d) => `${d} tersimpan`, failed: 'Gagal menyimpan. Periksa koneksi lalu coba lagi.',
@@ -52,6 +53,8 @@ export default function JournalForm({ dimension, title, fields, currentUser, onB
           <DimIcon id={dimension} size={40} />
           <h1 className="text-[30px] font-bold tracking-tight leading-tight">{title[lang]}</h1>
         </div>
+
+        <GoalCard dimension={dimension} currentUser={currentUser} lang={lang} />
 
         {fields.map(f => (
           <div key={f.key} className="mb-5">
