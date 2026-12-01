@@ -27,14 +27,28 @@ export const shareAcs = () => safe(async () => {
 
 // Goal terbaru per dimensi
 export const getGoalsLatest = (id) => safe(async () => {
-  const { data, error } = await supabase.from('goals').select('dimension, goal_text, created_at').eq('jemaat_id', id).order('created_at', { ascending: false })
+  const { data, error } = await supabase
+    .from('goals')
+    .select('dimension_type, target, created_at') // ✅ DIPERBAIKI
+    .eq('jemaat_id', id)
+    .order('created_at', { ascending: false })
   const latest = {}
-  ;(data || []).forEach(g => { if (!latest[g.dimension]) latest[g.dimension] = g })
+  ;(data || []).forEach(g => { 
+    if (!latest[g.dimension_type]) latest[g.dimension_type] = g // ✅ DIPERBAIKI
+  })
   return { data: latest, error }
 })
 
 export const addGoal = (id, dimension, text) => safe(async () => {
-  const { data, error } = await supabase.from('goals').insert({ jemaat_id: id, dimension, goal_text: text.trim() }).select().maybeSingle()
+  const { data, error } = await supabase
+    .from('goals')
+    .insert({ 
+      jemaat_id: id, 
+      dimension_type: dimension, // ✅ DIPERBAIKI
+      target: text.trim()        // ✅ DIPERBAIKI
+    })
+    .select()
+    .maybeSingle()
   return { data, error }
 })
 
