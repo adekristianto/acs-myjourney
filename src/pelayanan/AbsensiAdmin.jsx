@@ -7,6 +7,7 @@ import { listJemaat } from '../services/pelayanan'
 import { getTodayWIB } from '../services/database'
 import { fmtDate } from './config'
 import { useToast } from '../ui/Toast'
+import { rekapAcara, KATEGORI } from '../services/konfirmasi'
 
 function Switch({ on, onClick }) {
   return (
@@ -31,6 +32,46 @@ function QrOverlay({ jenis, onClose }) {
   )
 }
 
+function Konfirmasi({ a, rekap, onToggle }) {
+  const closed = a.disetujui
+  const by = (k) => rekap.filter(r => r.kategori === k)
+  if (!closed) {
+    const akan = rekap.filter(r => r.jawaban === 'hadir')
+    const izin = rekap.filter(r => r.jawaban === 'izin')
+    const belum = rekap.filter(r => !r.jawaban && !r.hadir)
+    const sudahScan = rekap.filter(r => r.hadir)
+    return (
+      <Section title="Undangan & konfirmasi hadir" footer="Undangan muncul di Beranda semua pekerja sampai acara ditutup. Berhalangan wajib menulis alasan.">
+        <Row first><span className="flex-1 text-[16px]">Kirim undangan ke pekerja</span><Switch on={a.undang} onClick={onToggle} /></Row>
+        {a.undang && <>
+          <div className="grid grid-cols-4 text-center border-t border-black/[0.08] dark:border-white/[0.1]">
+            {[['Akan hadir', akan.length], ['Izin', izin.length], ['Belum jawab', belum.length], ['Sudah scan', sudahScan.length]].map(([l, v]) => (
+              <div key={l} className="py-3"><p className="text-[22px] font-bold">{v}</p><p className="text-[12px] text-gray-500">{l}</p></div>
+            ))}
+          </div>
+          {izin.map(r => <Row key={r.jemaat_id}><span className="flex-1 text-[15px]">📝 {r.nama}</span><span className="text-[13px] text-gray-500 text-right">{r.alasan}</span></Row>)}
+          {belum.length > 0 && <p className="px-4 py-3 text-[14px] text-gray-500 border-t border-black/[0.08] dark:border-white/[0.1]">
+            <span className="font-semibold text-gray-700 dark:text-gray-300">Belum menjawab:</span> {belum.map(r => r.nama).join(', ')}</p>}
+        </>}
+      </Section>
+    )
+  }
+  if (!rekap.length) return null
+  return (
+    <Section title="Rekap kehadiran pekerja" footer="Hadir = scan / ditambahkan admin. Sisanya dihitung tidak hadir.">
+      <div className="grid grid-cols-4 text-center">
+        {Object.entries(KATEGORI).map(([k, v]) => (
+          <div key={k} className="py-3"><p className={`text-[22px] font-bold ${v.color}`}>{by(k).length}</p><p className="text-[11px] text-gray-500 leading-tight px-1">{v.label}</p></div>
+        ))}
+      </div>
+      {['izin', 'janji_tidak_datang', 'tanpa_kabar'].map(k => by(k).map(r => (
+        <Row key={r.jemaat_id}><span className="flex-1 text-[15px]">{KATEGORI[k].icon} {r.nama}</span>
+          {r.alasan && <span className="text-[13px] text-gray-500 text-right">{r.alasan}</span>}</Row>
+      )))}
+    </Section>
+  )
+}
+
 function Session({ acara: initial, currentUser, onBack }) {
   const toast = useToast()
   const [a, setA] = useState(initial)
@@ -42,9 +83,11 @@ function Session({ acara: initial, currentUser, onBack }) {
   const [num, setNum] = useState({ dewasa: initial.dewasa ?? '', anak: initial.anak ?? '', total_peserta: initial.total_peserta ?? '', catatan: initial.catatan ?? '', link: initial.link ?? '' })
   const j = JENIS[a.jenis]
 
+  const [rekap, setRekap] = useState([])
   const load = useCallback(async () => {
     const { data } = await getKehadiran(a.id); setList(data)
-  }, [a.id])
+    if (a.jenis === 'pekerja') { const r = await rekapAcara(a.id); setRekap(r.data || []) }
+  }, [a.id, a.jenis])
   useEffect(() => { load(); listJemaat().then(({ data }) => setPeople(data || [])) }, [load])
 
   const name = useMemo(() => Object.fromEntries(people.map(p => [p.id, p.nama])), [people])
@@ -60,6 +103,7 @@ function Session({ acara: initial, currentUser, onBack }) {
       const { data, error } = await updateAcara(a.id, fields)
       if (error || !data) return toast.error('Gagal menyimpan. Coba lagi.')
       setA(data); if (msg) toast.success(msg)
+      if (data.jenis === 'pekerja') { const r = await rekapAcara(data.id); setRekap(r.data || []) }
     } finally { setBusy(false) }
   }
   const status = async (ids, s) => {
@@ -79,13 +123,12 @@ function Session({ acara: initial, currentUser, onBack }) {
     total_peserta: num.total_peserta === '' ? null : Number(num.total_peserta), catatan: num.catatan, link: (num.link || '').trim() || null,
   })
   const sahkan = () => {
-    if (waiting.length) return toast.error(`Masih ada ${waiting.length} yang menunggu persetujuan.`)
     if (a.jenis === 'minggu' && num.dewasa === '') return toast.error('Isi jumlah dewasa dulu.')
     if (a.jenis === 'devotion' && num.total_peserta === '') return toast.error('Isi jumlah peserta dulu.')
-    patch({ ...numFields(), buka: false, disetujui: true, disetujui_oleh: currentUser?.id }, 'Absensi disahkan.')
+    patch({ ...numFields(), buka: false, disetujui: true, disetujui_oleh: currentUser?.id }, j.scan ? 'Acara ditutup. Rekap siap.' : 'Absensi disahkan.')
   }
 
-  const badge = a.disetujui ? ['Disahkan', 'bg-[#34C759]'] : a.buka && j.scan ? ['Scan dibuka', 'bg-[#FF8A00]'] : ['Belum disahkan', 'bg-gray-400']
+  const badge = a.disetujui ? [j.scan ? 'Ditutup' : 'Disahkan', 'bg-[#34C759]'] : a.buka && j.scan ? ['Scan dibuka', 'bg-[#FF8A00]'] : ['Belum disahkan', 'bg-gray-400']
 
   return (
     <Page title={j.label} onBack={onBack} backLabel="Absensi"
@@ -96,8 +139,10 @@ function Session({ acara: initial, currentUser, onBack }) {
         <span className={`text-[11px] font-bold uppercase tracking-wide text-white rounded-full px-2 py-0.5 ${badge[1]}`}>{badge[0]}</span>
       </div>
 
+      {a.jenis === 'pekerja' && <Konfirmasi a={a} rekap={rekap} onToggle={() => patch({ undang: !a.undang }, !a.undang ? 'Undangan dikirim ke pekerja.' : 'Undangan disembunyikan.')} />}
+
       {j.scan && !a.disetujui && (
-        <Section title="Scan QR / tap NFC" footer="QR dan tag NFC berlaku tetap untuk setiap minggu. Scan hanya diterima saat sesi hari ini dibuka.">
+        <Section title="Scan QR / tap NFC" footer="Scan langsung tercatat hadir, tidak perlu disetujui satu per satu. QR & tag NFC berlaku tetap; scan hanya diterima pada hari acara.">
           <Row first><span className="flex-1 text-[16px]">Terima scan</span><Switch on={a.buka} onClick={() => patch({ buka: !a.buka })} /></Row>
           <Row onClick={() => setQr(true)}><span className="flex-1 text-[16px] text-[#FF8A00] font-medium">Tampilkan QR di layar</span></Row>
           <Row onClick={() => navigator.clipboard?.writeText(checkinLink(a.jenis)).then(() => toast.success('Link disalin. Tulis ke tag NFC.'))}>
@@ -152,7 +197,7 @@ function Session({ acara: initial, currentUser, onBack }) {
         </Section>
       )}
 
-      <Section title={`Hadir · ${ok.length}`} footer={rejected.length ? `${rejected.length} scan ditolak.` : null}>
+      <Section title={`Hadir · ${ok.length}`} footer={!a.disetujui ? 'Ada yang janggal (mis. scan dari rumah)? Tekan Hapus.' : (rejected.length ? `${rejected.length} scan ditolak.` : null)}>
         {!a.disetujui && (
           <div className="p-4 flex gap-2">
             <select className={inputBase + ' flex-1 min-w-0'} value={pick} onChange={e => setPick(e.target.value)}>
@@ -188,11 +233,11 @@ function Session({ acara: initial, currentUser, onBack }) {
 
       {!a.disetujui ? (
         <div className="space-y-3">
-          <button className={primaryBtn} disabled={busy} onClick={sahkan}>Sahkan absensi</button>
+          <button className={primaryBtn} disabled={busy} onClick={sahkan}>{j.scan ? 'Tutup acara' : 'Sahkan absensi'}</button>
           <button className="w-full h-11 text-[#FF8A00] font-semibold" disabled={busy} onClick={() => patch(numFields(), 'Tersimpan.')}>Simpan dulu (belum disahkan)</button>
         </div>
       ) : (
-        <button className="w-full h-11 text-[#FF3B30] font-semibold" disabled={busy} onClick={() => patch({ disetujui: false }, 'Pengesahan dibatalkan. Data bisa diubah lagi.')}>Batalkan pengesahan</button>
+        <button className="w-full h-11 text-[#FF3B30] font-semibold" disabled={busy} onClick={() => patch({ disetujui: false, buka: true }, 'Acara dibuka lagi. Data bisa diubah.')}>{j.scan ? 'Buka lagi acara' : 'Batalkan pengesahan'}</button>
       )}
     </Page>
   )
@@ -221,7 +266,7 @@ export default function AbsensiAdmin({ currentUser, onBack }) {
         {Object.entries(JENIS).map(([k, v]) => (
           <Row key={k} onClick={() => start(k)}>
             <span className="flex-1"><span className="block text-[16px] font-medium">{v.label}</span>
-              <span className="block text-[13px] text-gray-500">{v.scan ? 'Scan QR / NFC + persetujuan admin' : 'Admin mengisi jumlah peserta'}</span></span>
+              <span className="block text-[13px] text-gray-500">{k === 'pekerja' ? 'Undangan + konfirmasi hadir, scan QR / NFC' : v.scan ? 'Scan QR / NFC, langsung tercatat' : 'Admin mengisi jumlah peserta'}</span></span>
             <span className="text-gray-400">›</span>
           </Row>
         ))}
@@ -232,7 +277,7 @@ export default function AbsensiAdmin({ currentUser, onBack }) {
             <Row key={r.id} first={i === 0} onClick={() => setOpen(r)}>
               <span className="flex-1"><span className="block text-[16px]">{JENIS[r.jenis]?.label}</span>
                 <span className="block text-[13px] text-gray-500">{fmtDate(r.tanggal)}</span></span>
-              <span className={`text-[12px] font-semibold ${r.disetujui ? 'text-[#34C759]' : 'text-[#FF8A00]'}`}>{r.disetujui ? 'Disahkan' : 'Belum'}</span>
+              <span className={`text-[12px] font-semibold ${r.disetujui ? 'text-[#34C759]' : 'text-[#FF8A00]'}`}>{r.disetujui ? (JENIS[r.jenis]?.scan ? 'Ditutup' : 'Disahkan') : 'Berjalan'}</span>
               <span className="text-gray-400">›</span>
             </Row>
           ))}

@@ -8,6 +8,7 @@ import LinksCard from '../components/LinksCard'
 import CelebrationPopup from '../components/CelebrationPopup'
 import TodayCelebrationsCard from '../components/TodayCelebrationsCard'
 import PointsCard from '../components/PointsCard'
+import UndanganCard from '../components/UndanganCard'
 import ShareCard from '../components/ShareCard'
 import Celebrate4 from '../components/Celebrate4'
 import { LaporSakitButton, SakitListCard } from '../components/SakitCards'
@@ -97,6 +98,7 @@ export default function HomeScreen({ currentUser, darkMode, toggleDarkMode, dime
         {/* Kartu harian: Morning Devotion / baca Alkitab */}
         <DailyCard lang={lang} spiritualDone={!!dimensions.find(d => d.id === 'spiritual')?.completed}
           onOpenSpiritual={() => onDimensionClick('spiritual')} />
+        <UndanganCard currentUser={currentUser} />
         <PointsCard data={points} onOpen={onPointsClick} />
         <ShareCard minggu={dowYmd(getTodayWIB()) === 0} sudah={!!points?.share_hari_ini} onShared={onPointsRefresh}
           stats={{ streak: streaks?.full_day || 0, ibadah: points?.ibadah_tahun || 0, hari: points?.hari_jurnal_tahun || 0 }} />
