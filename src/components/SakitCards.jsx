@@ -30,7 +30,8 @@ export function LaporSakitButton({ currentUser }) {
       </button>
       {open && (
         <div className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center" role="dialog" aria-modal="true">
-          <div className="w-full max-w-lg rounded-t-3xl sm:rounded-3xl bg-white dark:bg-[#1C1C1E] p-5 text-gray-900 dark:text-white">
+          <div className="w-full max-w-lg rounded-t-3xl sm:rounded-3xl bg-white dark:bg-[#1C1C1E] p-5 text-gray-900 dark:text-white"
+            style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 20px)' }}>
             <h2 className="text-[22px] font-bold">Lapor sakit</h2>
             <div className="mt-4 flex gap-2">
               {[[true, 'Saya sendiri'], [false, 'Orang lain']].map(([v, l]) => (

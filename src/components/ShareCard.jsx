@@ -13,74 +13,112 @@ const AYAT_DEFAULT = ['Mazmur 122:1', 'Aku bersukacita, ketika dikatakan orang k
 let ikon = null
 const muatIkon = () => ikon ? Promise.resolve(ikon) : new Promise(r => { const i = new Image(); i.onload = () => { ikon = i; r(i) }; i.onerror = () => r(null); i.src = '/icon-512.png' })
 
-function wrap(g, text, x, y, maxW, lh, max = 6) {
-  const words = text.split(/\s+/); let line = '', yy = y, n = 0
-  for (const w of words) {
-    const t = line ? line + ' ' + w : w
-    if (g.measureText(t).width > maxW && line) { g.fillText(line, x, yy); line = w; yy += lh; if (++n >= max - 1) break } else line = t
-  }
-  if (line) g.fillText(line, x, yy)
-  return yy
-}
 const tanggalID = () => new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Jakarta' }).toUpperCase()
 
-function merek(g, x, y, light = true) {
-  if (ikon) { g.save(); g.beginPath(); g.roundRect(x, y, 84, 84, 20); g.clip(); g.drawImage(ikon, x, y, 84, 84); g.restore() }
-  g.fillStyle = light ? '#FFFFFF' : '#111111'; g.font = '800 40px Inter, system-ui, sans-serif'; g.fillText('GBI ACS', x + 108, y + 38)
-  g.font = '500 30px Inter, system-ui, sans-serif'; g.fillStyle = light ? 'rgba(255,255,255,.85)' : '#555'; g.fillText('@anugrahchurch · My Journey', x + 108, y + 76)
+// Huruf: judul & label sans tebal; ayat serif miring supaya terasa seperti Firman, bukan iklan.
+const SANS = 'Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'
+const SERIF = '"Playfair Display", Georgia, "Times New Roman", "Noto Serif", serif'
+const LOKASI = '📍 STOREHOUSE · JAKARTA'
+// Zona aman IG/WA Story: atas ±250px tertutup tombol, bawah ±280px tertutup kolom caption.
+const MEREK_Y = 1660
+
+function spasi(g, px) { if ('letterSpacing' in g) g.letterSpacing = px + 'px' }
+
+// Logo: di foto, bagian bawah sudah digelapkan → tanpa kapsul. Kapsul gelap hanya untuk stiker transparan (latarnya tidak diketahui).
+function merek(g, x, y, kapsul = false) {
+  g.save()
+  g.font = `800 34px ${SANS}`; const w1 = g.measureText('GBI ACS').width
+  g.font = `500 26px ${SANS}`; const w2 = g.measureText('@anugrahchurch · My Journey').width
+  const pw = 24 + 64 + 20 + Math.max(w1, w2) + 30
+  if (kapsul) { g.save(); g.shadowBlur = 0; g.fillStyle = 'rgba(0,0,0,.42)'; g.beginPath(); g.roundRect(x, y, pw, 96, 48); g.fill(); g.restore() }
+  if (ikon) { g.save(); g.beginPath(); g.roundRect(x + 18, y + 16, 64, 64, 16); g.clip(); g.drawImage(ikon, x + 18, y + 16, 64, 64); g.restore() }
+  g.fillStyle = '#FFFFFF'; g.font = `800 34px ${SANS}`; g.fillText('GBI ACS', x + 102, y + 46)
+  g.fillStyle = 'rgba(255,255,255,.82)'; g.font = `500 26px ${SANS}`; g.fillText('@anugrahchurch · My Journey', x + 102, y + 78)
+  g.restore()
+}
+
+// Label kecil berspasi lebar (gaya editorial)
+function label(g, text, x, y, color = '#FF8A00', size = 28) {
+  g.save(); g.fillStyle = color; g.font = `700 ${size}px ${SANS}`; spasi(g, 5); g.fillText(text, x, y); g.restore()
+}
+
+// Baris teks: pecah per kata, kembalikan daftar baris
+function baris(g, text, maxW) {
+  const out = []; let line = ''
+  for (const w of text.split(/\s+/)) { const t = line ? line + ' ' + w : w; if (g.measureText(t).width > maxW && line) { out.push(line); line = w } else line = t }
+  if (line) out.push(line); return out
 }
 
 // Gambar 1080×1920. foto: HTMLImageElement | null. transparan: true = stiker tanpa latar.
 export async function gambar({ desain, foto, transparan, data = {}, isi = {}, minggu = true }) {
   await muatIkon()
+  try { await document.fonts?.load?.(`italic 400 60px ${SERIF}`) } catch { /* pakai cadangan */ }
   const c = document.createElement('canvas'); c.width = W; c.height = H
   const g = c.getContext('2d')
   if (!transparan) {
     if (foto) {
       const s = Math.max(W / foto.width, H / foto.height), w = foto.width * s, h = foto.height * s
       g.drawImage(foto, (W - w) / 2, (H - h) / 2, w, h)
-      const gr = g.createLinearGradient(0, H * 0.35, 0, H); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.78)')
+      // bayangan bawah lebih tebal + sedikit vignette supaya teks selalu terbaca
+      const gr = g.createLinearGradient(0, H * 0.42, 0, H); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(0.4, 'rgba(0,0,0,.72)'); gr.addColorStop(1, 'rgba(0,0,0,.92)')
       g.fillStyle = gr; g.fillRect(0, 0, W, H)
-      const gt = g.createLinearGradient(0, 0, 0, 360); gt.addColorStop(0, 'rgba(0,0,0,.45)'); gt.addColorStop(1, 'rgba(0,0,0,0)')
-      g.fillStyle = gt; g.fillRect(0, 0, W, 360)
+      const vg = g.createRadialGradient(W / 2, H * 0.45, H * 0.35, W / 2, H * 0.45, H * 0.8); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.35)')
+      g.fillStyle = vg; g.fillRect(0, 0, W, H)
     } else {
       g.fillStyle = '#0B0B0C'; g.fillRect(0, 0, W, H)
-      const r = g.createRadialGradient(900, 380, 40, 900, 380, 1300); r.addColorStop(0, 'rgba(255,138,0,.75)'); r.addColorStop(1, 'rgba(255,138,0,0)')
+      const r = g.createRadialGradient(860, 520, 40, 860, 520, 1300); r.addColorStop(0, 'rgba(255,138,0,.70)'); r.addColorStop(1, 'rgba(255,138,0,0)')
       g.fillStyle = r; g.fillRect(0, 0, W, H)
     }
   }
-  g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = transparan || foto ? 18 : 0
-  g.textBaseline = 'alphabetic'
+  // drop shadow tebal supaya teks terbaca di foto ramai/terang
+  const bayang = transparan || foto
+  g.shadowColor = 'rgba(0,0,0,.85)'; g.shadowBlur = bayang ? 28 : 0; g.shadowOffsetY = bayang ? 4 : 0
+  g.textBaseline = 'alphabetic'; g.textAlign = 'left'
+  const X = 90
 
   if (desain === 'stat') {
     // Ala Strava: label kecil + angka besar, di kiri bawah
-    g.fillStyle = '#FF8A00'; g.font = '800 34px Inter, system-ui, sans-serif'; g.fillText(tanggalID(), 90, 1040)
-    g.fillStyle = '#FFFFFF'; g.font = '800 64px Inter, system-ui, sans-serif'; g.fillText(minggu ? 'Sunday at ACS ✓' : 'Bertumbuh di ACS', 90, 1120)
+    label(g, tanggalID(), X, 895)
+    g.fillStyle = '#FFFFFF'; g.font = `800 60px ${SANS}`; g.fillText(minggu ? 'Sunday at ACS ✓' : 'Bertumbuh di ACS', X, 975)
     const rows = [['Streak', `${data.streak || 0} hari`], ['Ibadah tahun ini', `${data.ibadah || 0}×`], ['Hari bertumbuh', `${data.hari || 0}`]]
     rows.forEach(([l, v], i) => {
-      const y = 1260 + i * 190
-      g.fillStyle = 'rgba(255,255,255,.8)'; g.font = '600 34px Inter, system-ui, sans-serif'; g.fillText(l.toUpperCase(), 90, y)
-      g.fillStyle = '#FFFFFF'; g.font = '900 120px Inter, system-ui, sans-serif'; g.fillText(v, 86, y + 112)
+      const y = 1110 + i * 165
+      label(g, l.toUpperCase(), X, y, 'rgba(255,255,255,.78)', 26)
+      g.fillStyle = '#FFFFFF'; g.font = `900 104px ${SANS}`; g.fillText(v, X - 4, y + 100)
     })
-    merek(g, 90, 1790)
+    merek(g, X, MEREK_Y, transparan)
   } else if (desain === 'rhema') {
     const rhema = (isi.rhema || '').trim(), ref = (isi.ayat || '').trim()
-    g.fillStyle = '#FFFFFF'; g.font = '800 62px Inter, system-ui, sans-serif'
-    wrap(g, minggu ? 'Yes!! Aku ke gereja ACS hari ini.' : 'Ada tempat untukmu di GBI ACS.', 90, 200, 900, 74, 2)
-    const teks = rhema || AYAT_DEFAULT[1], label = rhema ? 'RHEMA YANG AKU TERIMA' : 'FIRMAN HARI INI'
-    g.fillStyle = '#FF8A00'; g.font = '800 34px Inter, system-ui, sans-serif'; g.fillText(label, 90, 1180)
-    g.fillStyle = '#FFFFFF'; g.font = '800 76px Inter, system-ui, sans-serif'
-    const end = wrap(g, `“${teks}”`, 90, 1280, 900, 90, 5)
-    g.fillStyle = '#FF8A00'; g.font = '800 44px Inter, system-ui, sans-serif'; g.fillText(rhema ? ref : (ref || AYAT_DEFAULT[0]), 90, end + 90)
-    merek(g, 90, 1790)
+    const teks = rhema || AYAT_DEFAULT[1]
+    const sumber = rhema ? ref : (ref || AYAT_DEFAULT[0])
+    // ukuran ayat menyesuaikan panjangnya: maksimal 5 baris
+    let size = 66, lines
+    for (; size >= 44; size -= 4) { g.font = `italic 400 ${size}px ${SERIF}`; lines = baris(g, teks, 860); if (lines.length <= 5) break }
+    lines = lines.slice(0, 6)
+    const lh = Math.round(size * 1.22)
+    const bawah = MEREK_Y - 70                                  // akhir blok teks
+    const tinggiAyat = lines.length * lh
+    const ySumber = bawah
+    const yAyat0 = ySumber - 62 - tinggiAyat + size              // baseline baris pertama
+    const yJudul = yAyat0 - size - 40
+    const yLabel = minggu ? yJudul - 92 : yAyat0 - size - 46
+    label(g, LOKASI, X, yLabel)
+    if (minggu) { g.fillStyle = '#FFFFFF'; g.font = `800 54px ${SANS}`; g.fillText('Yes!! Aku ke gereja hari ini.', X, yJudul) }
+    // garis tipis oranye di kiri ayat (sentuhan editorial)
+    g.save(); g.shadowBlur = 0; g.fillStyle = '#FF8A00'; g.fillRect(X, yAyat0 - size * 0.8, 6, tinggiAyat - lh + size * 1.05); g.restore()
+    g.fillStyle = '#FFFFFF'; g.font = `italic 400 ${size}px ${SERIF}`
+    lines.forEach((l, i) => { g.fillText(l, X + 36, yAyat0 + i * lh); if (bayang) g.fillText(l, X + 36, yAyat0 + i * lh) })
+    if (sumber) label(g, '— ' + sumber.toUpperCase(), X + 36, ySumber, '#FF8A00', 28)
+    else if (rhema) label(g, 'RHEMA YANG AKU TERIMA', X + 36, ySumber, '#FF8A00', 28)
+    merek(g, X, MEREK_Y, transparan)
   } else {
     // Minimal: besar di tengah
     g.textAlign = 'center'
-    g.fillStyle = '#FFFFFF'; g.font = '900 190px Inter, system-ui, sans-serif'; g.fillText(minggu ? 'SUNDAY' : 'JOIN US', W / 2, 1300)
-    g.fillStyle = '#FF8A00'; g.font = '900 150px Inter, system-ui, sans-serif'; g.fillText('at ACS', W / 2, 1450)
-    g.fillStyle = '#FFFFFF'; g.font = '600 40px Inter, system-ui, sans-serif'; g.fillText('📍 Bellezza, Permata Hijau · Jakarta', W / 2, 1560)
+    g.fillStyle = '#FFFFFF'; g.font = `900 180px ${SANS}`; g.fillText(minggu ? 'SUNDAY' : 'JOIN US', W / 2, 1290)
+    g.fillStyle = '#FF8A00'; g.font = `italic 400 140px ${SERIF}`; g.fillText('at ACS', W / 2, 1440)
+    g.save(); g.fillStyle = '#FFFFFF'; g.font = `700 28px ${SANS}`; spasi(g, 5); g.fillText(LOKASI, W / 2, 1540); g.restore()
     g.textAlign = 'left'
-    merek(g, 90, 1790)
+    merek(g, X, MEREK_Y, transparan)
   }
   return new Promise(r => c.toBlob(b => r(b), 'image/png'))
 }
@@ -116,7 +154,7 @@ export default function ShareCard({ minggu, sudah, onShared, stats = {} }) {
 
   const teks = minggu
     ? `Yes!! Aku ke gereja ACS hari ini.${isi.rhema.trim() ? `\nRhema yang aku terima: "${isi.rhema.trim()}"${isi.ayat.trim() ? ` (${isi.ayat.trim()})` : ''}` : ''}\n\n${TAGS}`
-    : `Ada tempat untukmu di GBI ACS. Yuk ibadah bareng hari Minggu! 🙏\n${TAGS}`
+    : `Bertumbuh bareng di GBI ACS 🙏\n${TAGS}`
 
   async function poin(pesan = 'Terima kasih sudah berbagi!') {
     const { data: d } = await shareAcs()
@@ -174,7 +212,8 @@ export default function ShareCard({ minggu, sudah, onShared, stats = {} }) {
       </div>
 
       {sheet && (
-        <div className="fixed inset-0 z-50 bg-black flex flex-col text-white" role="dialog" aria-modal="true" data-testid="share-sheet">
+        <div className="fixed inset-0 z-50 bg-black flex flex-col text-white" role="dialog" aria-modal="true" data-testid="share-sheet"
+          style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}>
           <div className="flex items-center justify-between px-4 h-14 shrink-0">
             <button onClick={() => setSheet(false)} className="text-[17px]">Batal</button>
             <p className="text-[17px] font-semibold">Bagikan ACS</p>
@@ -184,7 +223,7 @@ export default function ShareCard({ minggu, sudah, onShared, stats = {} }) {
           <div className="flex-1 min-h-0 flex items-center justify-center px-6">
             {prev ? <img src={prev} alt="Pratinjau story" className="max-h-full max-w-full rounded-2xl" style={{ aspectRatio: '9/16' }} /> : <div className="text-gray-500">Menyiapkan…</div>}
           </div>
-          <div className="shrink-0 px-4 pt-3 pb-5 bg-[#111]">
+          <div className="shrink-0 px-4 pt-3 bg-[#111]" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 20px)' }}>
             <div className="flex gap-2 justify-center">
               {DESAIN.map(([k, l]) => (
                 <button key={k} onClick={() => setDesain(k)} className={`px-4 h-9 rounded-full text-[14px] font-semibold ${desain === k ? 'bg-white text-black' : 'bg-white/10'}`}>{l}</button>
