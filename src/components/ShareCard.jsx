@@ -146,10 +146,30 @@ export default function ShareCard({ minggu, sudah, onShared, stats = {} }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sheet, desain, foto, isi.rhema, isi.ayat])
 
+  // Andal di HP Android lama: foto besar diperkecil dulu, error selalu diberi tahu,
+  // dan foto yang sama bisa dipilih ulang.
   function pilihFoto(e) {
-    const f = e.target.files?.[0]; if (!f) return
+    const input = e.target
+    const f = input.files?.[0]
+    input.value = ''
+    if (!f) return
+    if (f.type && !f.type.startsWith('image/')) return toast.error('File ini bukan foto.')
     const url = URL.createObjectURL(f), img = new Image()
-    img.onload = () => setFoto(img); img.src = url
+    img.onload = () => {
+      try {
+        const MAX = 2160, s = Math.min(1, MAX / Math.max(img.naturalWidth, img.naturalHeight))
+        if (s >= 1) { setFoto(img); return }
+        const c = document.createElement('canvas')
+        c.width = Math.round(img.naturalWidth * s); c.height = Math.round(img.naturalHeight * s)
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height)
+        const kecil = new Image()
+        kecil.onload = () => { setFoto(kecil); URL.revokeObjectURL(url) }
+        kecil.onerror = () => setFoto(img)
+        kecil.src = c.toDataURL('image/jpeg', 0.9)
+      } catch { setFoto(img) }
+    }
+    img.onerror = () => { URL.revokeObjectURL(url); toast.error('Foto tidak bisa dibuka. Coba foto lain, atau ambil ulang dengan kamera.') }
+    img.src = url
   }
 
   const teks = minggu
@@ -217,8 +237,11 @@ export default function ShareCard({ minggu, sudah, onShared, stats = {} }) {
           <div className="flex items-center justify-between px-4 h-14 shrink-0">
             <button onClick={() => setSheet(false)} className="text-[17px]">Batal</button>
             <p className="text-[17px] font-semibold">Bagikan ACS</p>
-            <button onClick={() => fileRef.current?.click()} className="text-[17px] text-[#FF8A00] font-semibold">{foto ? 'Ganti foto' : 'Foto'}</button>
-            <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={pilihFoto} />
+            <label className="relative overflow-hidden text-[17px] text-[#FF8A00] font-semibold cursor-pointer select-none px-1 py-2">
+              {foto ? 'Ganti foto' : 'Foto'}
+              <input ref={fileRef} type="file" accept="image/*" onChange={pilihFoto} aria-label="Pilih foto"
+                style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0, cursor: 'pointer' }} />
+            </label>
           </div>
           <div className="flex-1 min-h-0 flex items-center justify-center px-6">
             {prev ? <img src={prev} alt="Pratinjau story" className="max-h-full max-w-full rounded-2xl" style={{ aspectRatio: '9/16' }} /> : <div className="text-gray-500">Menyiapkan…</div>}

@@ -20,6 +20,12 @@ export const getMyPoints = () => safe(async () => {
   return { data, error }
 })
 
+// Papan Mayor kelima komsel (hanya admin & gembala 'Semua'; lainnya mendapat null)
+export const getPapanSemua = () => safe(async () => {
+  const { data, error } = await supabase.rpc('papan_semua_komsel')
+  return { data, error }
+})
+
 export const shareAcs = () => safe(async () => {
   const { data, error } = await supabase.rpc('share_acs')
   return { data, error }
