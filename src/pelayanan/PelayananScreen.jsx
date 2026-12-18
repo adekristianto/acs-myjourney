@@ -18,6 +18,7 @@ import { LaporanList, LaporanForm, LaporanDetail } from './LaporanAcara'
 import { kasusBadge } from '../services/pastoral'
 import DokumenScreen from '../components/Dokumen'
 import { dokumenBadge } from '../services/dokumen'
+import { ambilTujuan } from '../services/notif'
 
 const Item = ({ icon, color, title, sub, onClick, first }) => (
   <Row onClick={onClick} first={first}>
@@ -28,13 +29,13 @@ const Item = ({ icon, color, title, sub, onClick, first }) => (
 )
 
 export default function PelayananScreen({ currentUser, roles, onBack }) {
-  const [view, setView] = useState({ name: 'hub' })
+  const [view, setView] = useState(() => ambilTujuan('pelayanan')?.view || { name: 'hub' })
   const isSuper = roles.some(r => r.role === 'super_admin')
   const isAdmin = isSuper || roles.some(r => r.role === 'admin')
   const myTeams = roles.filter(r => r.role === 'ketua_team').map(r => r.scope)
   const myKomsel = [...new Set(roles.filter(r => ['ketua_komsel', 'pembantu_komsel', 'gembala'].includes(r.role))
     .flatMap(r => r.scope === 'Semua' ? KOMSEL : [r.scope]))]
-  const isGembala = isSuper || roles.some(r => r.role === 'gembala' && r.scope === 'Semua')
+  const isGembala = roles.some(r => r.role === 'gembala' && r.scope === 'Semua')
   const [badge, setBadge] = useState(0)
   const [dokBadge, setDokBadge] = useState(0)
   const back = () => setView({ name: 'hub' })

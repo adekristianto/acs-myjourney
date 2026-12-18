@@ -50,13 +50,14 @@ export function LaporanForm({ onBack, onSaved }) {
 
   async function simpan() {
     if (!f.tanggal) return toast.error('Isi tanggal.')
+    if (f.tanggal > todayWIB()) return toast.error('Laporan hanya untuk acara yang sudah terjadi.')
     if (!pembicara?.nama) return toast.error('Isi nama pembicara.')
     if (luar && !f.lokasi.trim()) return toast.error('Isi nama lokasi.')
     if (luar && foto.length < 3 && !(tanpaFoto && alasan.trim().length >= 3)) return toast.error('Pelayanan luar wajib minimal 3 foto.')
     setBusy(true)
     const { data, error } = await laporanSimpan({ ...f, pembicara_nama: pembicara.nama, pembicara_jemaat: pembicara.id || '', foto, tanpa_foto_alasan: tanpaFoto ? alasan : '' })
     setBusy(false)
-    if (error || !data) return toast.error(String(error?.message || '').includes('3 foto') ? 'Pelayanan luar wajib minimal 3 foto.' : 'Gagal menyimpan. Coba lagi.')
+    if (error || !data) return toast.error(String(error?.message || '').includes('3 foto') ? 'Pelayanan luar wajib minimal 3 foto.' : String(error?.message || '').includes('belum terjadi') ? 'Laporan hanya untuk acara yang sudah terjadi.' : 'Gagal menyimpan. Coba lagi.')
     toast.success('Laporan tersimpan. Terima kasih!')
     onSaved(data)
   }
@@ -65,7 +66,7 @@ export function LaporanForm({ onBack, onSaved }) {
     <Page title="Laporan Acara" onBack={onBack} backLabel="Laporan">
       <Section title="Acara">
         <Field label="Jenis *"><Chips options={JENIS_ACARA.map(x => ({ value: x.value, label: x.label.split(' (')[0] }))} value={f.jenis} onChange={v => set('jenis', v)} /></Field>
-        <Field label="Tanggal *"><input type="date" className={inputCls} value={f.tanggal} onChange={e => set('tanggal', e.target.value)} /></Field>
+        <Field label="Tanggal *"><input type="date" max={todayWIB()} className={inputCls} value={f.tanggal} onChange={e => set('tanggal', e.target.value)} /></Field>
         {luar && <Field label="Jenis tempat"><Chips options={TEMPAT_LUAR} value={f.tempat_jenis} onChange={v => set('tempat_jenis', v)} /></Field>}
         <Field label={luar ? 'Nama lokasi *' : 'Lokasi'}><input className={inputCls} value={f.lokasi} onChange={e => set('lokasi', e.target.value)} placeholder={luar ? 'Rutan Salemba, Blok B' : 'Bellezza / Storehouse / Zoom'} /></Field>
         <Field label="Topik / judul Firman"><input className={inputCls} value={f.topik} onChange={e => set('topik', e.target.value)} /></Field>

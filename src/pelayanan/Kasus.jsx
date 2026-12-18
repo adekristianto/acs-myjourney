@@ -1,13 +1,13 @@
 // src/pelayanan/Kasus.jsx — Kasus Pastoral: daftar, kasus baru, detail + update + penugasan.
 // Hanya gembala senior, pelapor, dan petugas yang ditugaskan yang bisa melihat sebuah kasus.
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Page, Section, Row, Field, Chips, Badge, inputCls, primaryBtn } from './ui'
 import NamaPicker from './NamaPicker'
 import FotoPicker from '../components/FotoPicker'
 import { useToast } from '../ui/Toast'
 import {
   JENIS_KASUS, URGENSI, KEBUTUHAN, STATUS_KASUS, TINDAKAN, labelOf, daftarNama,
-  kasusBuat, kasusDaftar, kasusDetail, kasusUpdate, kasusTugaskan, kasusStatus, fmtWaktu, fmtTgl, waLink,
+  kasusBuat, kasusDaftar, kasusDetail, kasusUpdate, kasusTugaskan, kasusStatus, fmtWaktu, fmtTgl, waLink, todayWIB,
 } from '../services/pastoral'
 
 const pesanError = (e) => (String(e?.message || '').includes('3 foto') ? 'Kunjungan wajib minimal 3 foto.' : 'Gagal menyimpan. Periksa koneksi lalu coba lagi.')
@@ -17,10 +17,26 @@ export function KasusList({ onBack, onOpen, onNew }) {
   const [tampil, setTampil] = useState('aktif')
   useEffect(() => { kasusDaftar().then(({ data }) => setRows(data || [])) }, [])
   const list = (rows || []).filter(r => tampil === 'aktif' ? r.status !== 'selesai' : r.status === 'selesai')
+  const hariIni = todayWIB()
+  const jatuhTempo = (rows || []).filter(r => r.status !== 'selesai' && r.tanggal_langkah && r.tanggal_langkah <= hariIni)
+    .sort((a, b) => a.tanggal_langkah.localeCompare(b.tanggal_langkah))
   return (
     <Page title="Kasus Pastoral" onBack={onBack} backLabel="Pelayanan"
       right={<button onClick={onNew} className="text-[17px] text-[#FF8A00] font-semibold">＋ Baru</button>}>
       <div className="mb-4"><Chips options={[{ value: 'aktif', label: 'Aktif' }, { value: 'selesai', label: 'Selesai' }]} value={tampil} onChange={setTampil} /></div>
+      {jatuhTempo.length > 0 && tampil === 'aktif' && (
+        <Section title={`Tindak lanjut hari ini · ${jatuhTempo.length}`} footer="Dari 'Langkah berikutnya' di update terakhir. Merah = sudah lewat tanggal.">
+          {jatuhTempo.map((r, i) => (
+            <Row key={r.id} first={i === 0} onClick={() => onOpen(r.id)}>
+              <span className="flex-1 min-w-0">
+                <span className="block text-[16px] font-medium">{r.untuk_nama}</span>
+                <span className="block text-[13px] text-gray-500 truncate">→ {r.langkah || 'Tindak lanjut'}{r.petugas_nama ? ` · ${r.petugas_nama}` : ''}</span>
+              </span>
+              <span className={`text-[13px] font-semibold ${r.tanggal_langkah < hariIni ? 'text-[#FF3B30]' : 'text-[#FF9500]'}`}>{r.tanggal_langkah < hariIni ? `Lewat · ${fmtTgl(r.tanggal_langkah)}` : 'Hari ini'}</span>
+            </Row>
+          ))}
+        </Section>
+      )}
       {rows === null ? <p className="text-center text-gray-500 mt-8">Memuat…</p> : (
         <Section footer="Hanya gembala, pelapor, dan petugas yang ditugaskan yang bisa melihat kasus. Orang yang dilaporkan tidak diberi tahu.">
           {list.length === 0 && <div className="p-4 text-[15px] text-gray-500">Tidak ada kasus {tampil === 'aktif' ? 'aktif' : 'selesai'}.</div>}
@@ -102,15 +118,18 @@ function UpdateForm({ id, onDone }) {
   const [tanpaFoto, setTanpaFoto] = useState(false)
   const [alasan, setAlasan] = useState('')
   const [busy, setBusy] = useState(false)
+  const kunci = useRef(false)
   const set = (k, v) => setU(x => ({ ...x, [k]: v }))
   const wajibFoto = u.tindakan === 'kunjungan'
 
   async function simpan() {
     if (!u.catatan.trim()) return toast.error('Isi kondisi / catatan singkat.')
     if (wajibFoto && foto.length < 3 && !(tanpaFoto && alasan.trim().length >= 3)) return toast.error('Kunjungan wajib minimal 3 foto.')
-    setBusy(true)
-    const { error } = await kasusUpdate(id, { ...u, foto: wajibFoto || foto.length ? foto : [], tanpa_foto_alasan: tanpaFoto ? alasan : '' })
-    setBusy(false)
+    if (kunci.current) return
+    kunci.current = true; setBusy(true)
+    const lengkap = foto.length >= 3
+    const { error } = await kasusUpdate(id, { ...u, foto: wajibFoto || foto.length ? foto : [], tanpa_foto_alasan: tanpaFoto && !lengkap ? alasan : '' })
+    kunci.current = false; setBusy(false)
     if (error) return toast.error(pesanError(error))
     toast.success('Update tersimpan.')
     onDone()
@@ -121,10 +140,10 @@ function UpdateForm({ id, onDone }) {
       <Field label="Kondisi / catatan singkat *"><textarea rows={3} className={inputCls + ' resize-none'} value={u.catatan} onChange={e => set('catatan', e.target.value)} /></Field>
       <Field label={wajibFoto ? 'Foto kunjungan (min. 3) *' : 'Foto (opsional)'} hint={wajibFoto ? 'Tanpa wajah pasien. Boleh foto tim bersama keluarga (dengan izin) atau suasana.' : ''}>
         <FotoPicker value={foto} onChange={setFoto} min={wajibFoto ? 3 : 0} />
-        {wajibFoto && (
+        {wajibFoto && foto.length < 3 && (
           <label className="mt-3 flex items-center gap-2 text-[14px]"><input type="checkbox" checked={tanpaFoto} onChange={e => setTanpaFoto(e.target.checked)} /> Foto tidak diizinkan di lokasi</label>
         )}
-        {wajibFoto && tanpaFoto && <input className={inputCls + ' mt-2'} value={alasan} onChange={e => setAlasan(e.target.value)} placeholder="Alasan (akan diperiksa gembala)" />}
+        {wajibFoto && tanpaFoto && foto.length < 3 && <input className={inputCls + ' mt-2'} value={alasan} onChange={e => setAlasan(e.target.value)} placeholder="Alasan (akan diperiksa gembala)" />}
       </Field>
       <Field label="Langkah berikutnya"><input className={inputCls} value={u.langkah} onChange={e => set('langkah', e.target.value)} placeholder="Besuk lagi / telepon keluarga / antar makanan" /></Field>
       <Field label="Tanggal langkah berikutnya"><input type="date" className={inputCls} value={u.tanggal_langkah} onChange={e => set('tanggal_langkah', e.target.value)} /></Field>
@@ -139,6 +158,7 @@ export function KasusDetail({ id, onBack }) {
   const [d, setD] = useState(null)
   const [pekerja, setPekerja] = useState([])
   const [besar, setBesar] = useState(null)
+  const [tanggapan, setTanggapan] = useState('')
   const muat = () => kasusDetail(id).then(({ data, error }) => { if (error) toast.error('Tidak bisa membuka kasus ini.'); setD(data || false) })
   useEffect(() => { muat() // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id])
@@ -157,6 +177,13 @@ export function KasusDetail({ id, onBack }) {
     if (error) return toast.error('Gagal mengubah status.')
     muat()
   }
+  const perluGembala = d.update.length > 0 && d.update[d.update.length - 1].butuh_gembala
+  async function tanggapi() {
+    if (!tanggapan.trim()) return toast.error('Tulis tanggapan singkat.')
+    const { error } = await kasusUpdate(id, { tindakan: 'lainnya', catatan: tanggapan.trim(), butuh_gembala: false })
+    if (error) return toast.error('Gagal mengirim.')
+    toast.success('Tanggapan terkirim ke petugas.'); setTanggapan(''); muat()
+  }
   const teksWA = `Shalom ${(k.petugas_nama || '').split(' ')[0]}, mohon tindak lanjut:\n• ${k.untuk_nama} — ${labelOf(JENIS_KASUS, k.jenis)}${k.lokasi ? `\n• ${k.lokasi}` : ''}\n• Urgensi: ${labelOf(URGENSI, k.urgensi)}\n\nDetail & laporan di My Journey → Pelayanan → Kasus Pastoral. Terima kasih 🙏`
 
   return (
@@ -172,7 +199,11 @@ export function KasusDetail({ id, onBack }) {
       </Section>
 
       {k.saya_gembala && (
-        <Section title="Gembala" footer="Petugas mendapat tanda 'Tugasmu' di daftar kasus. Tombol WA membuka pesan siap kirim.">
+        <Section title="Gembala" footer="Petugas mendapat notifikasi saat ditugaskan dan saat Bapak menanggapi. Tombol WA membuka pesan siap kirim.">
+          <Field label={perluGembala ? '🙋 Petugas minta bantuan gembala' : 'Tanggapan / arahan untuk petugas'}>
+            <textarea rows={2} className={inputCls + ' resize-none'} value={tanggapan} onChange={e => setTanggapan(e.target.value)} placeholder="Contoh: Saya telepon keluarganya malam ini." />
+            <button onClick={tanggapi} className="mt-2 w-full h-[44px] rounded-xl bg-[#FF8A00] text-white font-semibold">Kirim tanggapan</button>
+          </Field>
           <Field label="Tugaskan ke">
             <select className={inputCls} value={k.petugas || ''} onChange={e => tugaskan(e.target.value || null)}>
               <option value="">— belum ditugaskan —</option>
@@ -200,7 +231,7 @@ export function KasusDetail({ id, onBack }) {
         ))}
       </Section>
 
-      {k.status !== 'selesai' && <UpdateForm id={id} onDone={muat} />}
+      {k.status !== 'selesai' && <UpdateForm key={d.update.length} id={id} onDone={muat} />}
 
       {besar && <div className="fixed inset-0 z-50 bg-black flex items-center justify-center" onClick={() => setBesar(null)}><img src={besar} alt="" className="max-w-full max-h-full" /></div>}
     </Page>

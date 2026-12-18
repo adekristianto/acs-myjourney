@@ -5,6 +5,7 @@ import { Page, Section, Row, Field, Chips, inputCls, primaryBtn } from '../pelay
 import { getProfil, saveProfil, listKeluarga, addKeluarga, removeKeluarga, HUBUNGAN } from '../services/keluarga'
 import { useToast } from '../ui/Toast'
 import DokumenScreen from '../components/Dokumen'
+import { ambilTujuan } from '../services/notif'
 
 const fmt = (d) => (d ? new Date(d + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) : '')
 
@@ -52,7 +53,7 @@ export default function ProfilKeluargaScreen({ currentUser, onBack }) {
   const [fam, setFam] = useState([])
   const [n, setN] = useState({ nama: '', hubungan: 'anak', tanggal_lahir: '', jemaat_acs: false })
   const [busy, setBusy] = useState(false)
-  const [dok, setDok] = useState(false)
+  const [dok, setDok] = useState(() => !!ambilTujuan('profil')?.dok)
   const set = (k) => (e) => setP(v => ({ ...v, [k]: e.target.value }))
 
   useEffect(() => {

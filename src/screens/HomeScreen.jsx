@@ -13,6 +13,7 @@ import ShareCard from '../components/ShareCard'
 import Celebrate4 from '../components/Celebrate4'
 import { LaporSakitButton, SakitListCard } from '../components/SakitCards'
 import { dowYmd, getTodayWIB } from '../services/database'
+import NotifBell from '../components/NotifBell'
 import { DimIcon, IconChevron, IconCheck, IconMoon, IconSun, IconLogout, IconBook } from '../ui/icons'
 
 const L = {
@@ -72,6 +73,7 @@ export default function HomeScreen({ currentUser, darkMode, toggleDarkMode, dime
 
         {/* Toolbar */}
         <div className="flex justify-end gap-2 pt-3">
+          <NotifBell className={iconBtn} onGo={t => (t.layar === 'profil' ? onFamilyClick() : onPelayananClick())} />
           <button onClick={toggleLocale} className={iconBtn + ' text-[11px] font-bold tracking-wide'} aria-label="Language">{lang === 'id' ? 'EN' : 'ID'}</button>
           <button onClick={toggleDarkMode} className={iconBtn} aria-label="Theme">{darkMode ? <IconSun /> : <IconMoon />}</button>
           <button onClick={onLogout} className={iconBtn} aria-label={tx.logout}><IconLogout /></button>
