@@ -11,7 +11,7 @@ export const getProfil = (id) => safe(async () => {
 })
 
 export const saveProfil = (id, f) => safe(async () => {
-  const row = { jemaat_id: id, tanggal_lahir: nul(f.tanggal_lahir), jenis_kelamin: nul(f.jenis_kelamin), no_hp: nul((f.no_hp || '').trim()),
+  const row = { jemaat_id: id, nama_panggilan: nul((f.nama_panggilan || '').trim().slice(0, 30)), tanggal_lahir: nul(f.tanggal_lahir), jenis_kelamin: nul(f.jenis_kelamin), no_hp: nul((f.no_hp || '').trim()),
     status_nikah: nul(f.status_nikah), tanggal_menikah: f.status_nikah === 'menikah' ? nul(f.tanggal_menikah) : null,
     nama_pasangan: f.status_nikah === 'menikah' ? nul((f.nama_pasangan || '').trim()) : null, updated_at: new Date().toISOString() }
   const { data, error } = await supabase.from('jemaat_profil').upsert(row, { onConflict: 'jemaat_id' }).select().maybeSingle()

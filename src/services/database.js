@@ -59,7 +59,12 @@ export async function getCurrentJemaat() {
     .select('id, nama, komsel')
     .eq('id', user.id)
     .maybeSingle()
-  
+  if (jemaat) {
+    try {
+      const { data: pr } = await supabase.from('jemaat_profil').select('nama_panggilan').eq('jemaat_id', jemaat.id).maybeSingle()
+      if (pr?.nama_panggilan) jemaat.panggilan = pr.nama_panggilan
+    } catch { /* nama panggilan opsional */ }
+  }
   return { data: jemaat, error: jemaatError }
 }
 

@@ -18,7 +18,7 @@ import { DimIcon, IconChevron, IconCheck, IconMoon, IconSun, IconLogout, IconBoo
 const L = {
   id: {
     today: 'Hari ini', of: 'dari 4 dimensi', allDone: 'Lengkap hari ini. Luar biasa!', keepGoing: 'Satu langkah lagi tetap berarti.',
-    done: 'Selesai', streak: (n) => `${n} hari beruntun`, journey: 'Perjalananmu', history: 'Lihat riwayat jurnal', family: 'Profil & keluarga',
+    done: 'Selesai', streak: (n) => `${n} hari beruntun`, journey: 'Perjalananmu', history: 'Lihat riwayat jurnal', family: 'Profil & pohon keluarga',
     entries: 'catatan', days: 'hari aktif', since: 'sejak', logout: 'Keluar', locale: 'id-ID',
     dims: { wisdom: 'Akal Budi', physical: 'Fisik', spiritual: 'Rohani', social: 'Sosial' },
     prompts: { wisdom: 'Apa yang kamu pelajari hari ini?', physical: 'Gerak, makan, istirahat', spiritual: 'Ayat & renungan', social: 'Siapa yang kamu berkati?' },
@@ -26,7 +26,7 @@ const L = {
   },
   en: {
     today: 'Today', of: 'of 4 dimensions', allDone: 'All four done today. Amazing!', keepGoing: 'One more step still counts.',
-    done: 'Done', streak: (n) => `${n}-day streak`, journey: 'Your journey', history: 'View journal history', family: 'Profile & family',
+    done: 'Done', streak: (n) => `${n}-day streak`, journey: 'Your journey', history: 'View journal history', family: 'Profile & family tree',
     entries: 'entries', days: 'active days', since: 'since', logout: 'Log out', locale: 'en-US',
     dims: { wisdom: 'Wisdom', physical: 'Physical', spiritual: 'Spiritual', social: 'Social' },
     prompts: { wisdom: 'What did you learn today?', physical: 'Move, eat, rest', spiritual: 'Scripture & reflection', social: 'Who did you bless today?' },
@@ -50,7 +50,7 @@ export default function HomeScreen({ currentUser, darkMode, toggleDarkMode, dime
   const { locale, toggleLocale } = useTranslation()
   const lang = locale === 'id' ? 'id' : 'en'
   const tx = L[lang]
-  const firstName = (currentUser?.nama || '').trim().split(/\s+/)[0]
+  const firstName = (currentUser?.panggilan || '').trim() || (currentUser?.nama || '').trim().split(/\s+/)[0]
   const message = useMemo(() => getGreetingMessage(lang), [lang])
   const done = dimensions.filter(d => d.completed).length
   const [stats, setStats] = useState(null)

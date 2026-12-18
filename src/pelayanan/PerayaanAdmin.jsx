@@ -57,7 +57,7 @@ export default function PerayaanAdmin({ onBack }) {
       </div>
 
       {lengkap && (
-        <Section title="Kelengkapan data" footer="Jemaat mengisi sendiri di Beranda → Profil & Keluarga.">
+        <Section title="Kelengkapan data" footer="Jemaat mengisi sendiri di Beranda → Profil & Pohon Keluarga.">
           <Row first><span className="flex-1 text-[16px]">Sudah isi tanggal lahir</span><span className="text-[16px] font-semibold">{lengkap.profil} / {lengkap.jemaat}</span></Row>
           <Row onClick={() => setShowMissing(s => !s)}><span className="flex-1 text-[16px] text-[#FF8A00]">{showMissing ? 'Sembunyikan' : 'Lihat'} yang belum ({(lengkap.belum || []).length})</span></Row>
           {showMissing && <p className="px-4 pb-4 text-[14px] text-gray-600 dark:text-gray-400">{(lengkap.belum || []).join(', ') || '—'}</p>}

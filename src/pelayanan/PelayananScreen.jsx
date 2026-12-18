@@ -1,5 +1,5 @@
 // src/pelayanan/PelayananScreen.jsx — pintu masuk modul Pelayanan (hanya untuk yang punya peran)
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Page, Section, Row } from './ui'
 import { IconChevron } from '../ui/icons'
 import ReportForm from './ReportForm'
@@ -13,6 +13,11 @@ import AbsensiAdmin from './AbsensiAdmin'
 import PerayaanAdmin from './PerayaanAdmin'
 import PendaftaranAdmin from './PendaftaranAdmin'
 import { KOMSEL } from './config'
+import { KasusList, KasusForm, KasusDetail } from './Kasus'
+import { LaporanList, LaporanForm, LaporanDetail } from './LaporanAcara'
+import { kasusBadge } from '../services/pastoral'
+import DokumenScreen from '../components/Dokumen'
+import { dokumenBadge } from '../services/dokumen'
 
 const Item = ({ icon, color, title, sub, onClick, first }) => (
   <Row onClick={onClick} first={first}>
@@ -29,8 +34,23 @@ export default function PelayananScreen({ currentUser, roles, onBack }) {
   const myTeams = roles.filter(r => r.role === 'ketua_team').map(r => r.scope)
   const myKomsel = [...new Set(roles.filter(r => ['ketua_komsel', 'pembantu_komsel', 'gembala'].includes(r.role))
     .flatMap(r => r.scope === 'Semua' ? KOMSEL : [r.scope]))]
+  const isGembala = isSuper || roles.some(r => r.role === 'gembala' && r.scope === 'Semua')
+  const [badge, setBadge] = useState(0)
+  const [dokBadge, setDokBadge] = useState(0)
   const back = () => setView({ name: 'hub' })
+  useEffect(() => {
+    if (view.name !== 'hub') return
+    kasusBadge().then(({ data }) => setBadge(Number(data) || 0))
+    if (isAdmin || isGembala) dokumenBadge().then(({ data }) => setDokBadge(Number(data) || 0))
+  }, [view.name, isAdmin, isGembala])
 
+  if (view.name === 'dokumen') return <DokumenScreen staf gembala={isGembala} onBack={back} backLabel="Pelayanan" />
+  if (view.name === 'kasus') return <KasusList onBack={back} onOpen={id => setView({ name: 'kasusDetail', id })} onNew={() => setView({ name: 'kasusBaru' })} />
+  if (view.name === 'kasusBaru') return <KasusForm onBack={() => setView({ name: 'kasus' })} onSaved={id => setView({ name: 'kasusDetail', id })} />
+  if (view.name === 'kasusDetail') return <KasusDetail id={view.id} onBack={() => setView({ name: 'kasus' })} />
+  if (view.name === 'laporan') return <LaporanList onBack={back} onOpen={id => setView({ name: 'laporanDetail', id })} onNew={() => setView({ name: 'laporanBaru' })} />
+  if (view.name === 'laporanBaru') return <LaporanForm onBack={() => setView({ name: 'laporan' })} onSaved={id => setView({ name: 'laporanDetail', id })} />
+  if (view.name === 'laporanDetail') return <LaporanDetail id={view.id} onBack={() => setView({ name: 'laporan' })} />
   if (view.name === 'report') return <ReportForm currentUser={currentUser} team={view.team} onBack={back} />
   if (view.name === 'panel') return <AdminPanel currentUser={currentUser} onBack={back} onOpenActions={() => setView({ name: 'actions' })} />
   if (view.name === 'actions') return <ActionsView currentUser={currentUser} onBack={back} />
@@ -51,6 +71,23 @@ export default function PelayananScreen({ currentUser, roles, onBack }) {
           {isAdmin && <Item first={myTeams.length === 0} icon="✎" color="#8E8E93" title="Isi atas nama team lain" sub="Untuk admin" onClick={() => setView({ name: 'report', team: null })} />}
         </Section>
       )}
+      <Section title="Pastoral & acara" footer={isGembala ? 'Angka merah = kasus baru atau yang butuh keputusan gembala.' : 'Laporkan jemaat yang perlu dikunjungi atau didampingi. Hanya gembala & petugas yang bisa melihat.'}>
+        <Row first onClick={() => setView({ name: 'kasus' })}>
+          <span className="w-[30px] h-[30px] rounded-[8px] flex items-center justify-center text-white text-[15px] shrink-0" style={{ background: '#FF3B30' }}>♥</span>
+          <span className="flex-1 min-w-0"><span className="block text-[17px]">Kasus Pastoral</span><span className="block text-[13px] text-gray-500 dark:text-gray-400">Kunjungan RS/rumah · duka · konseling · jemaat baru</span></span>
+          {badge > 0 && <span className="min-w-[24px] h-[24px] px-1.5 rounded-full bg-[#FF3B30] text-white text-[13px] font-bold flex items-center justify-center">{badge}</span>}
+          <span className="text-gray-300 dark:text-gray-600"><IconChevron /></span>
+        </Row>
+        <Item icon="✎" color="#0A84FF" title="Laporan Acara" sub="APM · Doa Malam · Pelayanan Luar · Devotion" onClick={() => setView({ name: 'laporan' })} />
+        {isGembala && !isAdmin && (
+            <Row onClick={() => setView({ name: 'dokumen' })}>
+              <span className="w-[30px] h-[30px] rounded-[8px] flex items-center justify-center text-white text-[15px] shrink-0" style={{ background: '#5856D6' }}>📄</span>
+              <span className="flex-1 min-w-0"><span className="block text-[17px]">Dokumen Gereja</span><span className="block text-[13px] text-gray-500 dark:text-gray-400">Akte baptis · nikah · penyerahan anak · ADC</span></span>
+              {dokBadge > 0 && <span className="min-w-[24px] h-[24px] px-1.5 rounded-full bg-[#FF3B30] text-white text-[13px] font-bold flex items-center justify-center">{dokBadge}</span>}
+              <span className="text-gray-300 dark:text-gray-600"><IconChevron /></span>
+            </Row>
+        )}
+      </Section>
       {myKomsel.length > 0 && (
         <Section title="Absensi Komsel">
           {myKomsel.map((k, i) => <Item key={k} first={i === 0} icon="☑" color="#AF52DE" title={`Komsel ${k}`} sub="Catat kehadiran · lihat siapa perlu disapa" onClick={() => setView({ name: 'komsel', komsel: k })} />)}
@@ -59,6 +96,12 @@ export default function PelayananScreen({ currentUser, roles, onBack }) {
       {isAdmin && (
         <Section title="Admin">
           <Item first icon="＋" color="#34C759" title="Pendaftaran Jemaat Baru" sub="Setujui yang daftar sendiri di aplikasi" onClick={() => setView({ name: 'pendaftaran' })} />
+          <Row onClick={() => setView({ name: 'dokumen' })}>
+            <span className="w-[30px] h-[30px] rounded-[8px] flex items-center justify-center text-white text-[15px] shrink-0" style={{ background: '#5856D6' }}>📄</span>
+            <span className="flex-1 min-w-0"><span className="block text-[17px]">Dokumen Gereja</span><span className="block text-[13px] text-gray-500 dark:text-gray-400">Akte baptis · nikah · penyerahan anak · ADC</span></span>
+            {dokBadge > 0 && <span className="min-w-[24px] h-[24px] px-1.5 rounded-full bg-[#FF3B30] text-white text-[13px] font-bold flex items-center justify-center">{dokBadge}</span>}
+            <span className="text-gray-300 dark:text-gray-600"><IconChevron /></span>
+          </Row>
           <Item icon="☑" color="#FF2D55" title="Absensi" sub="Minggu · Meeting Pekerja · Morning Devotion" onClick={() => setView({ name: 'absensi' })} />
           <Item icon="🎂" color="#FF9500" title="Ulang Tahun & Anniversary" sub="Per bulan · salin ke WhatsApp" onClick={() => setView({ name: 'perayaan' })} />
           <Item icon="▤" color="#0A84FF" title="Panel Laporan" sub="Pilih tanggal → semuanya tersusun" onClick={() => setView({ name: 'panel' })} />

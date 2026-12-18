@@ -1,8 +1,10 @@
+/* global __BUILD__ */
 // src/screens/ProfilKeluargaScreen.jsx — profil saya + pohon keluarga (hanya pemilik yang bisa lihat)
 import { useEffect, useState } from 'react'
 import { Page, Section, Row, Field, Chips, inputCls, primaryBtn } from '../pelayanan/ui'
 import { getProfil, saveProfil, listKeluarga, addKeluarga, removeKeluarga, HUBUNGAN } from '../services/keluarga'
 import { useToast } from '../ui/Toast'
+import DokumenScreen from '../components/Dokumen'
 
 const fmt = (d) => (d ? new Date(d + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) : '')
 
@@ -45,11 +47,12 @@ function Tree({ me, profil, family }) {
 export default function ProfilKeluargaScreen({ currentUser, onBack }) {
   const toast = useToast()
   const id = currentUser?.id
-  const [p, setP] = useState({ tanggal_lahir: '', jenis_kelamin: '', no_hp: '', status_nikah: '', tanggal_menikah: '', nama_pasangan: '' })
+  const [p, setP] = useState({ nama_panggilan: '', tanggal_lahir: '', jenis_kelamin: '', no_hp: '', status_nikah: '', tanggal_menikah: '', nama_pasangan: '' })
   const [saved, setSaved] = useState(null)
   const [fam, setFam] = useState([])
   const [n, setN] = useState({ nama: '', hubungan: 'anak', tanggal_lahir: '', jemaat_acs: false })
   const [busy, setBusy] = useState(false)
+  const [dok, setDok] = useState(false)
   const set = (k) => (e) => setP(v => ({ ...v, [k]: e.target.value }))
 
   useEffect(() => {
@@ -80,14 +83,16 @@ export default function ProfilKeluargaScreen({ currentUser, onBack }) {
     setFam(f => f.filter(x => x.id !== row.id))
   }
 
+  if (dok) return <DokumenScreen onBack={() => setDok(false)} backLabel="Profil" />
   return (
-    <Page title="Profil & Keluarga" onBack={onBack} backLabel="Beranda">
+    <Page title="Profil & Pohon Keluarga" onBack={onBack} backLabel="Beranda">
       {!saved?.tanggal_lahir && (
         <div className="mb-4 rounded-2xl bg-[#FF8A00]/10 p-4 text-[14px]">Lengkapi profilmu supaya gereja bisa ikut merayakan ulang tahun dan anniversary-mu. 🎉</div>
       )}
 
       <Section title="Profil saya" footer="Hanya kamu yang melihat data ini. Admin gereja hanya menerima nama & tanggal untuk ucapan ulang tahun dan anniversary.">
         <div className="p-4 space-y-3">
+          <Field label="Nama panggilan" hint="Dipakai untuk sapaan & ucapan ulang tahun. Contoh: Tian"><input className={inputCls} value={p.nama_panggilan} onChange={set('nama_panggilan')} placeholder="Opsional" maxLength={30} /></Field>
           <Field label="Tanggal lahir *"><input type="date" className={inputCls} value={p.tanggal_lahir} onChange={set('tanggal_lahir')} /></Field>
           <Field label="Jenis kelamin"><Chips options={[{ value: 'L', label: 'Laki-laki' }, { value: 'P', label: 'Perempuan' }]} value={p.jenis_kelamin} onChange={v => setP(x => ({ ...x, jenis_kelamin: v }))} /></Field>
           <Field label="Nomor HP / WA"><input className={inputCls} inputMode="tel" value={p.no_hp} onChange={set('no_hp')} placeholder="08…" /></Field>
@@ -120,6 +125,15 @@ export default function ProfilKeluargaScreen({ currentUser, onBack }) {
           <button onClick={add} className="w-full h-11 rounded-xl bg-black/[0.05] dark:bg-white/[0.08] text-[#FF8A00] font-semibold">+ Tambah anggota keluarga</button>
         </div>
       </Section>
+      <Section title="Dokumen gereja" footer="Akte baptis, nikah, penyerahan anak, sertifikat kelas. Disimpan aman, disetujui admin.">
+        <Row first onClick={() => setDok(true)}>
+          <span className="text-[20px] mr-3">📄</span>
+          <span className="flex-1 text-[16px]">Dokumen saya & keluarga</span>
+          <span className="text-gray-400">›</span>
+        </Row>
+      </Section>
+
+      <p className="mt-6 text-center text-[11px] text-gray-400">My Journey · versi {typeof __BUILD__ !== 'undefined' ? __BUILD__ : 'dev'}</p>
     </Page>
   )
 }

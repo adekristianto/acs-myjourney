@@ -15,7 +15,7 @@ export default function CelebrationPopup({ currentUser }) {
     let alive = true
     getProfil(currentUser.id).then(({ data: p }) => {
       if (!alive || !p) return
-      const day = todayWIB(), year = Number(day.slice(0, 4)), me = firstName(currentUser.nama)
+      const day = todayWIB(), year = Number(day.slice(0, 4)), me = (p.nama_panggilan || '').trim() || firstName(currentUser.nama)
       const q = []
       if (isToday(p.tanggal_lahir, day) && !seen(seenKey('ultah', day))) {
         q.push({ type: 'ultah', emoji: '🎂', title: `Happy Birthday, ${me}!`, sub: 'Selamat ulang tahun! Tuhan memberkatimu di tahun yang baru ini.', ayat: pickAyat(AYAT_ULTAH, year) })
