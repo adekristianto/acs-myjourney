@@ -123,12 +123,11 @@ function UpdateForm({ id, onDone }) {
   const wajibFoto = u.tindakan === 'kunjungan'
 
   async function simpan() {
-    if (!u.catatan.trim()) return toast.error('Isi kondisi / catatan singkat.')
     if (wajibFoto && foto.length < 3 && !(tanpaFoto && alasan.trim().length >= 3)) return toast.error('Kunjungan wajib minimal 3 foto.')
     if (kunci.current) return
     kunci.current = true; setBusy(true)
     const lengkap = foto.length >= 3
-    const { error } = await kasusUpdate(id, { ...u, foto: wajibFoto || foto.length ? foto : [], tanpa_foto_alasan: tanpaFoto && !lengkap ? alasan : '' })
+    const { error } = await kasusUpdate(id, { ...u, catatan: u.catatan.trim() || labelOf(TINDAKAN, u.tindakan), foto: wajibFoto || foto.length ? foto : [], tanpa_foto_alasan: tanpaFoto && !lengkap ? alasan : '' })
     kunci.current = false; setBusy(false)
     if (error) return toast.error(pesanError(error))
     toast.success('Update tersimpan.')
@@ -137,7 +136,7 @@ function UpdateForm({ id, onDone }) {
   return (
     <Section title="Tambah update">
       <Field label="Tindakan"><Chips options={TINDAKAN} value={u.tindakan} onChange={v => set('tindakan', v)} /></Field>
-      <Field label="Kondisi / catatan singkat *"><textarea rows={3} className={inputCls + ' resize-none'} value={u.catatan} onChange={e => set('catatan', e.target.value)} /></Field>
+      <Field label="Kondisi / catatan singkat"><textarea rows={3} className={inputCls + ' resize-none'} value={u.catatan} onChange={e => set('catatan', e.target.value)} /></Field>
       <Field label={wajibFoto ? 'Foto kunjungan (min. 3) *' : 'Foto (opsional)'} hint={wajibFoto ? 'Tanpa wajah pasien. Boleh foto tim bersama keluarga (dengan izin) atau suasana.' : ''}>
         <FotoPicker value={foto} onChange={setFoto} min={wajibFoto ? 3 : 0} />
         {wajibFoto && foto.length < 3 && (

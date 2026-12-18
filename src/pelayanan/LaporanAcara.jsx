@@ -55,7 +55,7 @@ export function LaporanForm({ onBack, onSaved }) {
     if (luar && !f.lokasi.trim()) return toast.error('Isi nama lokasi.')
     if (luar && foto.length < 3 && !(tanpaFoto && alasan.trim().length >= 3)) return toast.error('Pelayanan luar wajib minimal 3 foto.')
     setBusy(true)
-    const { data, error } = await laporanSimpan({ ...f, pembicara_nama: pembicara.nama, pembicara_jemaat: pembicara.id || '', foto, tanpa_foto_alasan: tanpaFoto ? alasan : '' })
+    const { data, error } = await laporanSimpan({ ...f, pembicara_nama: pembicara.nama, pembicara_jemaat: pembicara.id || '', foto, tanpa_foto_alasan: tanpaFoto && foto.length < 3 ? alasan : '' })
     setBusy(false)
     if (error || !data) return toast.error(String(error?.message || '').includes('3 foto') ? 'Pelayanan luar wajib minimal 3 foto.' : String(error?.message || '').includes('belum terjadi') ? 'Laporan hanya untuk acara yang sudah terjadi.' : 'Gagal menyimpan. Coba lagi.')
     toast.success('Laporan tersimpan. Terima kasih!')
@@ -87,8 +87,8 @@ export function LaporanForm({ onBack, onSaved }) {
           <Field label="Bawaan lain"><input className={inputCls} value={f.bawaan_lain} onChange={e => set('bawaan_lain', e.target.value)} placeholder="Alkitab, pakaian, obat" /></Field>
           <Field label="Foto (min. 3) *" hint="Di Lapas/Rutan biasanya pembicara yang boleh memotret.">
             <FotoPicker value={foto} onChange={setFoto} min={3} />
-            <label className="mt-3 flex items-center gap-2 text-[14px]"><input type="checkbox" checked={tanpaFoto} onChange={e => setTanpaFoto(e.target.checked)} /> Foto tidak diizinkan di lokasi</label>
-            {tanpaFoto && <input className={inputCls + ' mt-2'} value={alasan} onChange={e => setAlasan(e.target.value)} placeholder="Alasan (akan diperiksa gembala)" />}
+            {foto.length < 3 && <label className="mt-3 flex items-center gap-2 text-[14px]"><input type="checkbox" checked={tanpaFoto} onChange={e => setTanpaFoto(e.target.checked)} /> Foto tidak diizinkan di lokasi</label>}
+            {tanpaFoto && foto.length < 3 && <input className={inputCls + ' mt-2'} value={alasan} onChange={e => setAlasan(e.target.value)} placeholder="Alasan (akan diperiksa gembala)" />}
           </Field>
         </Section>
       )}

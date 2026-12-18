@@ -125,8 +125,8 @@ function DokumenForm({ staf, gembala, onBack, onSaved }) {
           <Field label="Dilayani oleh (pendeta)"><input className={inputCls} value={f.dilayani_oleh} onChange={e => set('dilayani_oleh', e.target.value)} /></Field>
         </div>
       </Section>
-      <Section title="Foto dokumen *" footer="Foto lurus dari atas, cahaya terang, semua tulisan terbaca. Bisa depan & belakang (maks. 4).">
-        <div className="p-4"><FotoPicker value={foto} onChange={setFoto} min={1} max={4} maxPx={1800} quality={0.82} label="Foto akte" /></div>
+      <Section title="Foto *" footer="Akte/sertifikat: foto lurus dari atas, tulisan terbaca. Belum ada akte? Boleh foto acaranya dulu. Maks. 4 foto.">
+        <div className="p-4"><FotoPicker value={foto} onChange={setFoto} min={1} max={4} maxPx={1800} quality={0.82} label="Foto" /></div>
       </Section>
       <button className={primaryBtn} disabled={busy} onClick={simpan}>{busy ? 'Menyimpan…' : staf ? 'Simpan dokumen' : 'Kirim untuk disetujui'}</button>
       <div className="h-8" />
